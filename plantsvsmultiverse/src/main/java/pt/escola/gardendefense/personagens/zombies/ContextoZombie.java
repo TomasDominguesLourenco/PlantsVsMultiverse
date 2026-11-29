@@ -64,9 +64,10 @@ public interface ContextoZombie {
     void ondaDeChoque(double raioMax, double duracao);
 
     /**
-     * Destrói os projéteis inimigos (os das plantas) dentro do raio
-     * {@code raioMax} centrado no próprio zombie. Devolve quantos foram
-     * bloqueados. Não afeta os projéteis disparados por zombies.
+     * Destrói os projéteis inimigos (os das plantas) da **mesma linha** do
+     * zombie dentro da distância {@code raioMax} na horizontal. Devolve
+     * quantos foram bloqueados. Não afeta outras linhas nem os projéteis
+     * disparados por zombies.
      */
     int bloquearProjeteis(double raioMax);
 

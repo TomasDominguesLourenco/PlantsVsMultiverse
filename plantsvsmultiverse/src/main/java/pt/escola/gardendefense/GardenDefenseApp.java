@@ -816,16 +816,14 @@ public class GardenDefenseApp extends GameApplication {
         public int bloquearProjeteis(double raioMax) {
             int bloqueados = 0;
             double centroX = zombie.entity.getX() + zombie.definicao.getLargura() / 2;
-            double centroY = zombie.entity.getY() + zombie.definicao.getAltura() / 2;
             double raio2 = raioMax * raioMax;
 
             for (Projetil projetil : new ArrayList<>(projeteis)) {
-                if (!projetil.paraDireita()) {
+                if (!projetil.paraDireita() || projetil.linha != zombie.row) {
                     continue;
                 }
                 double dx = projetil.entity.getX() + projetil.tamanho / 2 - centroX;
-                double dy = projetil.entity.getY() + projetil.tamanho / 2 - centroY;
-                if (dx * dx + dy * dy <= raio2) {
+                if (dx * dx <= raio2) {
                     removerProjetil(projetil);
                     bloqueados++;
                 }
