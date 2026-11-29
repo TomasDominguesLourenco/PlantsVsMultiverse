@@ -70,6 +70,17 @@ public interface ContextoZombie {
      */
     int bloquearProjeteis(double raioMax);
 
+    /**
+     * Mostra uma imagem como popup modal centrado no ecrã, com botão ✕.
+     * Fica aberto até o jogador o fechar — não tem tempo automático.
+     * A textura é relativa a {@code assets/textures/}. Enquanto houver um
+     * popup aberto, os cliques do jogo ficam bloqueados.
+     */
+    void popup(String textura, double largura, double altura);
+
+    /** Toca um som de {@code assets/sounds/}. */
+    void tocarSom(String ficheiro);
+
     /** Dispara o projétil do próprio zombie para a esquerda, na linha indicada. */
     void lancar(ProjetilConfig arma, int linha);
 

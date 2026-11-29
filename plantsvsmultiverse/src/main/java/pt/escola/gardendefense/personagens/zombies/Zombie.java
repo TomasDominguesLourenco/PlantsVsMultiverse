@@ -15,6 +15,7 @@ import static com.almasb.fxgl.dsl.FXGL.texture;
  *   <li>{@link #getArma()} — imagem, dano, velocidade e intervalo de um tiro próprio.</li>
  *   <li>{@link #getPesoSpawn()} — quanto pesa este tipo na sorta dos spawns.</li>
  *   <li>{@link #atualizar(ContextoZombie, double)} — habilidade especial por frame.</li>
+ *   <li>{@link #aoMorrer(ContextoZombie)} — efeito quando a vida chega a 0.</li>
  * </ul>
  *
  * <p>Cada zombie ativo é uma instância própria, guardada por si em campos da
@@ -70,6 +71,16 @@ public abstract class Zombie implements Personagem {
      */
     public void atualizar(ContextoZombie contexto, double tpf) {
         // Sem habilidade por omissão.
+    }
+
+    /**
+     * Chamado uma vez quando o zombie morre (vida ≤ 0), antes de ser removido
+     * do tabuleiro. Por omissão não faz nada. O contexto permite mostrar
+     * popups e tocar sons via {@link ContextoZombie#popup} /
+     * {@link ContextoZombie#tocarSom}.
+     */
+    public void aoMorrer(ContextoZombie contexto) {
+        // Sem efeito de morte por omissão.
     }
 
     /** Velocidade de deslocação em pixels por segundo. */

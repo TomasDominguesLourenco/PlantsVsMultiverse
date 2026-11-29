@@ -9,12 +9,19 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
 import javafx.geometry.Point2D;
+import javafx.scene.Cursor;
+import javafx.scene.Group;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.paint.Color;
 import javafx.scene.Node;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextBoundsType;
 import javafx.util.Duration;
 
 import pt.escola.gardendefense.combate.AlvoPlanta;
@@ -72,6 +79,8 @@ public class GardenDefenseApp extends GameApplication {
 
     private double spawnTimer = 0;
     private double sunTimer = 0;
+    /** Nº de popups abertos — enquanto > 0 os cliques do jogo ficam bloqueados. */
+    private int popupsAbertos = 0;
 
     private GardenUI ui;
     private GardenTransition gardenTransition;
@@ -250,6 +259,9 @@ public class GardenDefenseApp extends GameApplication {
         double my = getInput().getMouseYUI();
 
         if (state != State.PLAYING) {
+            return;
+        }
+        if (popupsAbertos > 0) {
             return;
         }
 
@@ -822,6 +834,57 @@ public class GardenDefenseApp extends GameApplication {
         }
 
         @Override
+        public void popup(String textura, double largura, double altura) {
+            popupsAbertos++;
+
+            // Posição aleatória, com margem para a moldura e o botão ✕ ficarem no ecrã.
+            double margem = 28;
+            double x = margem + random.nextDouble() * Math.max(1, WIDTH - largura - 2 * margem);
+            double y = margem + random.nextDouble() * Math.max(1, HEIGHT - altura - 2 * margem);
+
+            Rectangle fundo = new Rectangle(WIDTH, HEIGHT, Color.rgb(0, 0, 0, 0.55));
+            Node img = texture(textura, largura, altura);
+            img.setTranslateX(x);
+            img.setTranslateY(y);
+
+            Rectangle moldura = new Rectangle(largura + 12, altura + 12, Color.web("#1d2c24"));
+            moldura.setTranslateX(x - 6);
+            moldura.setTranslateY(y - 6);
+            moldura.setArcWidth(10);
+            moldura.setArcHeight(10);
+            moldura.setStroke(Color.web("#f2e59b"));
+            moldura.setStrokeWidth(3);
+
+            Circle fundoX = new Circle(18, Color.web("#b86d4e"));
+            Text letraX = new Text("✕");
+            letraX.setFont(Font.font("Arial Black", FontWeight.BOLD, 20));
+            letraX.setFill(Color.WHITE);
+            double cx = x + largura + 2;
+            double cy = y - 2;
+            fundoX.setCenterX(cx);
+            fundoX.setCenterY(cy);
+            letraX.setX(cx - letraX.getLayoutBounds().getWidth() / 2);
+            letraX.setY(cy + letraX.getLayoutBounds().getHeight() / 2 - 3);
+
+            Group botaoFechar = new Group(fundoX, letraX);
+            botaoFechar.setCursor(Cursor.HAND);
+
+            Group caixa = new Group(fundo, moldura, img, botaoFechar);
+            botaoFechar.setOnMouseClicked(ev -> {
+                getGameScene().removeUINode(caixa);
+                popupsAbertos = Math.max(0, popupsAbertos - 1);
+                play("ui-tap.wav");
+                ev.consume();
+            });
+            getGameScene().addUINode(caixa);
+        }
+
+        @Override
+        public void tocarSom(String ficheiro) {
+            play(ficheiro);
+        }
+
+        @Override
         public void danificar(AlvoPlanta alvo, int dano) {
             if (alvo == null || alvo.linha() < 0 || alvo.linha() >= ROWS
                     || alvo.coluna() < 0 || alvo.coluna() >= COLS) {
@@ -998,6 +1061,9 @@ public class GardenDefenseApp extends GameApplication {
     }
 
     private void removeZombie(ActiveZombie zombie) {
+        if (zombie.hp <= 0 && zombies.contains(zombie)) {
+            zombie.definicao.aoMorrer(new ContextoDoZombie(zombie));
+        }
         getGameWorld().removeEntity(zombie.entity);
         zombies.remove(zombie);
     }
