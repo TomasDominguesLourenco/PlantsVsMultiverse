@@ -1,10 +1,19 @@
 package pt.escola.gardendefense.personagens.zombies;
 
+import pt.escola.gardendefense.combate.ProjetilConfig;
+
 /**
- * Zombie básico: vida, velocidade e DPS usados pelo jogo desde a v1.
+ * Zombie que atira magia negra, tal como nas comics.
+ * Os projéteis dele embatem com os das plantas e anulam-se mutuamente;
+ * se acertarem numa planta, esta recebe dano.
  */
 public class ZombieDoom extends Zombie {
 
+    /** Arma: magia negra — dano 2, 300 px/s, 1,5s entre tiros. */
+    @Override
+    public ProjetilConfig getArma() {
+        return new ProjetilConfig("magic_projectile.png", 2, 300, 1.5);
+    }
 
     /** 90 dos 100 pesos totais: o zombie mais comum do jardim. */
     @Override

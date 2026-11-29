@@ -32,4 +32,19 @@ public final class Projetil {
     public boolean paraDireita() {
         return direcao > 0;
     }
+
+    /**
+     * Verdadeiro quando este projétil e {@code outro} estão na mesma linha,
+     * em direções opostas (planta → e zombie ←) e se sobrepõem — ou seja,
+     * colidem e anulam-se mutuamente.
+     */
+    public boolean colideCom(Projetil outro) {
+        if (linha != outro.linha || paraDireita() == outro.paraDireita()) {
+            return false;
+        }
+        double alcance = (tamanho + outro.tamanho) / 2;
+        double dx = entity.getX() - outro.entity.getX();
+        double dy = entity.getY() - outro.entity.getY();
+        return Math.abs(dx) <= alcance && Math.abs(dy) <= alcance;
+    }
 }

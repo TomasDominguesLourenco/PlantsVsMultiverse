@@ -985,6 +985,7 @@ public class GardenDefenseApp extends GameApplication {
     }
 
     private void checkProjeteis() {
+        colisaoProjeteis();
         for (Projetil projetil : new ArrayList<>(projeteis)) {
             if (!projeteis.contains(projetil)) {
                 continue;
@@ -993,6 +994,29 @@ public class GardenDefenseApp extends GameApplication {
                 atingirZombie(projetil);
             } else {
                 atingirPlanta(projetil);
+            }
+        }
+    }
+
+    /**
+     * Projéteis opostos na mesma linha (planta → e zombie ←) que se sobrepõem
+     * anulam-se mutuamente: a magia negra do Dr. Doom colide com as ervilhas
+     * do PeaShooter e ambos desaparecem.
+     */
+    private void colisaoProjeteis() {
+        for (Projetil a : new ArrayList<>(projeteis)) {
+            if (!projeteis.contains(a)) {
+                continue;
+            }
+            for (Projetil b : new ArrayList<>(projeteis)) {
+                if (a == b || !projeteis.contains(b)) {
+                    continue;
+                }
+                if (a.colideCom(b)) {
+                    removerProjetil(a);
+                    removerProjetil(b);
+                    break;
+                }
             }
         }
     }
