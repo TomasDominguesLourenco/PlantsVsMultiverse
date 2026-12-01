@@ -2,4 +2,9 @@
 /.design-check/
 /plantsvsmultiverse/target/
 
+# Ficheiros gerados pelo FXGL.
+/debug.log
+/logs/
+/system/
+
 .fake

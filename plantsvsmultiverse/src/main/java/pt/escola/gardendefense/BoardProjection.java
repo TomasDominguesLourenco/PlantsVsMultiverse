@@ -5,7 +5,11 @@ import javafx.geometry.Point2D;
 import javafx.scene.shape.Polygon;
 import javafx.scene.transform.Affine;
 
-/** Ground-plane perspective; combat continues to use the original logical grid. */
+/**
+ * Projeção partilhada pelo cenário e pela interação com o jardim.
+ * screen() desenha o chão em perspetiva; world() inverte a mesma projeção
+ * para os cliques, mantendo o combate na grelha lógica original de 5 × 9.
+ */
 final class BoardProjection {
     private BoardProjection() {}
 
@@ -34,17 +38,33 @@ final class BoardProjection {
         }
     }
 
+    /** Altura lógica do chão na linha indicada: o ponto onde os objetos assentam. */
+    static double chao(int row) {
+        return 100 + row * 90 + 73;
+    }
+
     /** Upright sprites stand on the plane, rather than being sheared with the grass. */
     static void place(Entity entity, double width, double height, int row, double lift) {
-        double groundY = 100 + row * 90 + 73;
+        place(entity, width, height, row, lift, 0);
+    }
+
+    /**
+     * Como {@link #place}, mas inclinando o sprite {@code rotacao} graus (positivas
+     * fazem o topo inclinar para a direita) em torno do pé do personagem.
+     */
+    static void place(Entity entity, double width, double height, int row, double lift,
+                      double rotacao) {
+        double groundY = chao(row);
         Point2D foot = screen(entity.getX() + width / 2, groundY);
         double scale = scaleAt(groundY);
         var transforms = entity.getViewComponent().getParent().getTransforms();
         if (transforms.isEmpty()) transforms.add(new Affine());
         Affine transform = (Affine) transforms.getFirst();
-        // FXGL's entity translation is inside this parent, so it is scaled too.
         transform.setToTransform(scale, 0, foot.getX() - (entity.getX() + width / 2) * scale,
                 0, scale, foot.getY() - (entity.getY() + height + lift) * scale);
+        if (rotacao != 0) {
+            transform.appendRotation(rotacao, entity.getX() + width / 2, entity.getY() + height + lift);
+        }
         entity.setZIndex(row * 10 + (lift > 0 ? 2 : 0));
     }
 }
