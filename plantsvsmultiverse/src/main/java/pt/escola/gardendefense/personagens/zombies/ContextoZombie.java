@@ -9,8 +9,7 @@ import java.util.List;
 
 /**
  * Acesso ao jogo para as habilidades especiais dos zombies.
- * O objeto é criado antes de cada chamada a {@link Zombie#atualizar}
- * e só é válido durante essa chamada.
+ * O objeto só é válido durante a chamada da habilidade.
  *
  * <p>Exemplos do que dá para fazer: ler {@link #projeteisInimigos()} e
  * chamar {@link #mudarLinha(int)} para desviar de um tiro, ou usar
@@ -34,6 +33,9 @@ public interface ContextoZombie {
     /** Define a velocidade em pixels por segundo, substituindo a calculada pelo jogo. */
     void velocidade(double pxPorSegundo);
 
+    /** Controla a posição horizontal e a elevação visual do zombie neste fotograma. */
+    void moverPara(double x, double altura);
+
     /** Vida atual do zombie. */
     double vida();
 
@@ -42,6 +44,9 @@ public interface ContextoZombie {
 
     /** Projéteis das plantas que ainda estão à frente do zombie e a aproximar-se. */
     List<Projetil> projeteisInimigos();
+
+    /** Faz os aliados no retângulo atrás do zombie esquivarem-se por alguns segundos. */
+    void esquivarAliadosAtras(Projetil projetil, int raioLinhas, int colunas, double duracao, double angulo);
 
     /** Plantas vivas na mesma linha do zombie. */
     List<AlvoPlanta> plantasNaLinha();
@@ -63,6 +68,9 @@ public interface ContextoZombie {
      */
     void ondaDeChoque(double raioMax, double duracao);
 
+    /** Cria um efeito visual de explosão junto aos pés do zombie. */
+    void explosao();
+
     /**
      * Destrói os projéteis inimigos (os das plantas) da **mesma linha** do
      * zombie dentro da distância {@code raioMax} na horizontal. Devolve
@@ -70,6 +78,9 @@ public interface ContextoZombie {
      * disparados por zombies.
      */
     int bloquearProjeteis(double raioMax);
+
+    /** Bloqueia um projétil inimigo ativo da mesma linha e devolve true se o removeu. */
+    boolean bloquearProjetil(Projetil projetil);
 
     /**
      * Mostra uma imagem como popup modal centrado no ecrã, com botão ✕.

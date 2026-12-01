@@ -7,6 +7,11 @@ import pt.escola.gardendefense.combate.Projetil;
  * no Matrix. Só efeito visual: não muda de linha nem fica invulnerável.
  */
 public class ZombieNeo extends Zombie {
+    @Override
+    public SpriteSheetView criarVista() {
+        return criarVistaCaminhada("neo_walk.png", "neo_melee.png", 9);
+    }
+
 
     /** Distância (px) a que a bala dispara a esquiva, para o pico da inclinação coincidir com a passagem. */
     private static final double DISTANCIA_BALA = 90;

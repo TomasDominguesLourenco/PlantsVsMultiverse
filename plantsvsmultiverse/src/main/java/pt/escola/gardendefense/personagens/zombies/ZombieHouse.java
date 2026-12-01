@@ -6,6 +6,11 @@ package pt.escola.gardendefense.personagens.zombies;
  * troca via {@link #getTexturaPopup()} e {@link #getSomMorte()}.
  */
 public class ZombieHouse extends Zombie {
+    @Override
+    public SpriteSheetView criarVista() {
+        return criarVistaCaminhada("doctor_house_walk.png", "doctor_house_melee.png", 7);
+    }
+
 
     /** Tamanho do popup de morte em px. */
     private static final double LARGURA_POPUP = 180;

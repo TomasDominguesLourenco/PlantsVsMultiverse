@@ -22,6 +22,7 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextBoundsType;
+import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 
 import pt.escola.gardendefense.combate.AlvoPlanta;
@@ -32,9 +33,12 @@ import pt.escola.gardendefense.personagens.plants.Planta;
 import pt.escola.gardendefense.personagens.plants.SpriteSheetView;
 import pt.escola.gardendefense.personagens.zombies.CatalogoZombies;
 import pt.escola.gardendefense.personagens.zombies.ContextoZombie;
+import pt.escola.gardendefense.personagens.zombies.ExplosaoRezeView;
 import pt.escola.gardendefense.personagens.zombies.Zombie;
+import pt.escola.gardendefense.personagens.zombies.ZombieMJackson;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -56,6 +60,9 @@ public class GardenDefenseApp extends GameApplication {
 
     private static final int SUN_AMOUNT = 25;
     private static final int PROJECTILE_SIZE = 16;
+    private static final int LIMITE_PRIMEIRA_APARICAO_MICHAEL_JACKSON = 4;
+    private static final double ZOMBIE_SPRITE_SCALE_X = 1.45;
+    private static final double ZOMBIE_SPRITE_SCALE_Y = 0.94;
 
     private final List<Planta> plantas = CatalogoPlantas.carregar();
     private final Planta plantaPadrao = plantas.getFirst();
@@ -76,8 +83,10 @@ public class GardenDefenseApp extends GameApplication {
     private final List<ActiveZombie> zombies = new ArrayList<>();
     private final List<Projetil> projeteis = new ArrayList<>();
     private final List<Sun> suns = new ArrayList<>();
+    private final List<ExplosaoAtiva> explosoes = new ArrayList<>();
 
     private double spawnTimer = 0;
+    private int spawnsAteMichaelJackson = LIMITE_PRIMEIRA_APARICAO_MICHAEL_JACKSON;
     private double sunTimer = 0;
     /** Nº de popups abertos — enquanto > 0 os cliques do jogo ficam bloqueados. */
     private int popupsAbertos = 0;
@@ -114,6 +123,11 @@ public class GardenDefenseApp extends GameApplication {
         double speed;
         double shootTimer;
         double inclinacao;
+        double tempoEsquivaAliada;
+        double duracaoEsquivaAliada;
+        double anguloEsquivaAliada;
+        boolean movimentoEspecial;
+        double alturaMovimento;
 
         ActiveZombie(Zombie definicao, Entity entity, int row, int hp, double speed, Node view) {
             this.definicao = definicao;
@@ -125,7 +139,20 @@ public class GardenDefenseApp extends GameApplication {
                     ? sprite : null;
             this.speed = speed;
         }
+
+        double centroX() {
+            return entity.getX() + definicao.getLargura() / 2;
+        }
+
+        double inclinacaoAtual() {
+            if (tempoEsquivaAliada <= 0) return inclinacao;
+            double progresso = tempoEsquivaAliada / duracaoEsquivaAliada;
+            double inclinacaoAliada = anguloEsquivaAliada * Math.sin(Math.PI * progresso);
+            return Math.max(inclinacao, inclinacaoAliada);
+        }
     }
+
+    private record ExplosaoAtiva(Entity entidade, ExplosaoRezeView vista) {}
 
     private static class Sun {
         Entity entity;
@@ -394,8 +421,10 @@ public class GardenDefenseApp extends GameApplication {
             getGameWorld().removeEntity(e);
         }
         zombies.clear();
+        spawnsAteMichaelJackson = LIMITE_PRIMEIRA_APARICAO_MICHAEL_JACKSON;
         projeteis.clear();
         suns.clear();
+        explosoes.clear();
 
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
@@ -455,6 +484,7 @@ public class GardenDefenseApp extends GameApplication {
 
         updatePlants(tpf);
         updateProjeteis(tpf);
+        updateExplosoes(tpf);
         updateZombies(tpf);
         if (state != State.PLAYING) return;
         updateSuns(tpf);
@@ -541,12 +571,15 @@ public class GardenDefenseApp extends GameApplication {
                 .viewWithBBox(view)
                 .buildAndAttach();
 
-        projeteis.add(new Projetil(entity, linha, dano, velocidade, lift, tamanho, direcao));
+        projeteis.add(new Projetil(entity, linha, dano, velocidade, lift, tamanho, direcao,
+                view instanceof pt.escola.gardendefense.personagens.zombies.SpriteSheetView sprite
+                        ? seconds -> sprite.advance(seconds) : null));
         BoardProjection.place(entity, tamanho, tamanho, linha, lift);
     }
 
     private void updateProjeteis(double tpf) {
         for (Projetil projetil : new ArrayList<>(projeteis)) {
+            projetil.animar(tpf);
             projetil.entity.setX(projetil.entity.getX() + projetil.direcao * projetil.velocidade * tpf);
             BoardProjection.place(projetil.entity, projetil.tamanho, projetil.tamanho,
                     projetil.linha, projetil.lift);
@@ -567,6 +600,9 @@ public class GardenDefenseApp extends GameApplication {
         double y = GRID_Y + row * CELL_H + CELL_H / 2 - def.getAltura() / 2;
 
         Node view = def.criarVista();
+        // Ajusta a silhueta à volta dos pés e preserva as dimensões da colisão.
+        view.getTransforms().add(new Scale(ZOMBIE_SPRITE_SCALE_X, ZOMBIE_SPRITE_SCALE_Y,
+                def.getLargura() / 2, def.getAltura()));
         Entity zombieEntity = entityBuilder()
                 .at(x, y)
                 .viewWithBBox(view)
@@ -574,10 +610,19 @@ public class GardenDefenseApp extends GameApplication {
 
         zombies.add(new ActiveZombie(def, zombieEntity, row, zombieHp(def), zombieSpeed(def), view));
         BoardProjection.place(zombieEntity, def.getLargura(), def.getAltura(), row, 0);
+        if (spawnsAteMichaelJackson > 0) {
+            spawnsAteMichaelJackson = def instanceof ZombieMJackson ? 0 : spawnsAteMichaelJackson - 1;
+        }
     }
 
-    /** Escolhe um molde de acordo com o peso declarado em Zombie.getPesoSpawn(). */
+    /** Garante a primeira aparição do Michael Jackson e usa os pesos nos restantes sorteios. */
     private Zombie sortearZombie() {
+        if (spawnsAteMichaelJackson == 1) {
+            for (Zombie molde : moldesZombies) {
+                if (molde instanceof ZombieMJackson && molde.getPesoSpawn() > 0) return molde;
+            }
+        }
+
         int total = 0;
         for (Zombie molde : moldesZombies) {
             total += Math.max(0, molde.getPesoSpawn());
@@ -601,32 +646,34 @@ public class GardenDefenseApp extends GameApplication {
             if (!zombies.contains(zombie)) {
                 continue;
             }
-            if (zombie.animation != null) {
-                zombie.animation.advance(tpf);
-            }
-
+            zombie.tempoEsquivaAliada = Math.max(0, zombie.tempoEsquivaAliada - tpf);
+            zombie.movimentoEspecial = false;
+            zombie.alturaMovimento = 0;
             // Habilidade especial do tipo; pode mudar a linha, a vida, a velocidade, etc.
             zombie.definicao.atualizar(new ContextoDoZombie(zombie), tpf);
             if (!zombies.contains(zombie)) {
                 continue;
             }
 
-            dispararSeTiverArma(zombie, tpf);
-
             Entity e = zombie.entity;
-            Plant blocking = findBlockingPlant(zombie);
+            Plant blocking = zombie.movimentoEspecial ? null : findBlockingPlant(zombie);
+            if (zombie.animation != null) {
+                zombie.animation.advance(tpf, blocking == null);
+            }
+
+            dispararSeTiverArma(zombie, tpf);
 
             if (blocking != null) {
                 blocking.hp -= zombie.definicao.getDanoPorSegundo() * tpf;
                 if (blocking.hp <= 0) {
                     removePlant(blocking);
                 }
-            } else {
+            } else if (!zombie.movimentoEspecial) {
                 e.setX(e.getX() - zombie.speed * tpf);
             }
 
             BoardProjection.place(e, zombie.definicao.getLargura(), zombie.definicao.getAltura(),
-                    zombie.row, 0, zombie.inclinacao);
+                    zombie.row, zombie.alturaMovimento, zombie.inclinacaoAtual());
             if (e.getX() < GRID_X - 20) {
                 lives--;
                 removeZombie(zombie);
@@ -636,6 +683,17 @@ public class GardenDefenseApp extends GameApplication {
                     endGame();
                     return;
                 }
+            }
+        }
+    }
+
+    private void updateExplosoes(double tpf) {
+        var iterator = explosoes.iterator();
+        while (iterator.hasNext()) {
+            var explosao = iterator.next();
+            if (!explosao.vista().avancar(tpf)) {
+                getGameWorld().removeEntity(explosao.entidade());
+                iterator.remove();
             }
         }
     }
@@ -657,10 +715,15 @@ public class GardenDefenseApp extends GameApplication {
         }
         zombie.shootTimer = 0;
 
+        disparar(zombie, arma, zombie.row);
+    }
+
+    private void disparar(ActiveZombie zombie, ProjetilConfig arma, int linha) {
         Entity e = zombie.entity;
         double y = e.getY() + (zombie.definicao.getAltura() - arma.tamanho()) / 2;
-        lancarProjetil(zombie.definicao.criarVistaProjetil(arma.tamanho()), zombie.row,
+        lancarProjetil(zombie.definicao.criarVistaProjetil(arma.tamanho()), linha,
                 arma.velocidade(), arma.dano(), arma.lift(), arma.tamanho(), -1, e.getX(), y);
+        zombie.definicao.aoDisparar();
     }
 
     /** Verdadeiro se a linha do zombie tem uma planta ainda à sua esquerda. */
@@ -702,7 +765,7 @@ public class GardenDefenseApp extends GameApplication {
             }
             zombie.row = linha;
             BoardProjection.place(zombie.entity, zombie.definicao.getLargura(),
-                    zombie.definicao.getAltura(), linha, 0, zombie.inclinacao);
+                    zombie.definicao.getAltura(), linha, zombie.alturaMovimento, zombie.inclinacaoAtual());
             return true;
         }
 
@@ -714,6 +777,13 @@ public class GardenDefenseApp extends GameApplication {
         @Override
         public void velocidade(double pxPorSegundo) {
             zombie.speed = pxPorSegundo;
+        }
+
+        @Override
+        public void moverPara(double x, double altura) {
+            zombie.entity.setX(x);
+            zombie.alturaMovimento = altura;
+            zombie.movimentoEspecial = true;
         }
 
         @Override
@@ -742,6 +812,26 @@ public class GardenDefenseApp extends GameApplication {
                 }
             }
             return List.copyOf(proximos);
+        }
+
+        @Override
+        public void esquivarAliadosAtras(Projetil projetil, int raioLinhas, int colunas, double duracao, double angulo) {
+            double centro = zombie.centroX();
+            double alcance = colunas * CELL_W;
+            for (ActiveZombie aliado : zombies) {
+                double distanciaAtras = aliado.centroX() - centro;
+                if (distanciaAtras <= 0 || distanciaAtras > alcance || Math.abs(aliado.row - zombie.row) > raioLinhas) {
+                    continue;
+                }
+
+                aliado.tempoEsquivaAliada = duracao;
+                aliado.duracaoEsquivaAliada = duracao;
+                aliado.anguloEsquivaAliada = angulo;
+                if (aliado.row == projetil.linha) {
+                    // O tiro que ativou o especial pode demorar a chegar ao fim da formação.
+                    projetil.registarDesvio(aliado.entity);
+                }
+            }
         }
 
         @Override
@@ -813,22 +903,35 @@ public class GardenDefenseApp extends GameApplication {
         }
 
         @Override
+        public void explosao() {
+            double groundY = BoardProjection.chao(zombie.row);
+            Point2D impacto = BoardProjection.screen(zombie.centroX(), groundY);
+            var vista = new ExplosaoRezeView(BoardProjection.scaleAt(groundY));
+            var entidade = entityBuilder().at(impacto.getX(), impacto.getY()).view(vista)
+                    .zIndex(1000).buildAndAttach();
+            explosoes.add(new ExplosaoAtiva(entidade, vista));
+        }
+
+        @Override
         public int bloquearProjeteis(double raioMax) {
             int bloqueados = 0;
             double centroX = zombie.entity.getX() + zombie.definicao.getLargura() / 2;
             double raio2 = raioMax * raioMax;
 
             for (Projetil projetil : new ArrayList<>(projeteis)) {
-                if (!projetil.paraDireita() || projetil.linha != zombie.row) {
-                    continue;
-                }
                 double dx = projetil.entity.getX() + projetil.tamanho / 2 - centroX;
-                if (dx * dx <= raio2) {
-                    removerProjetil(projetil);
-                    bloqueados++;
-                }
+                if (dx * dx <= raio2 && bloquearProjetil(projetil)) bloqueados++;
             }
             return bloqueados;
+        }
+
+        @Override
+        public boolean bloquearProjetil(Projetil projetil) {
+            if (!projetil.paraDireita() || projetil.linha != zombie.row || !projeteis.contains(projetil)) {
+                return false;
+            }
+            removerProjetil(projetil);
+            return true;
         }
 
         @Override
@@ -903,10 +1006,7 @@ public class GardenDefenseApp extends GameApplication {
             if (arma == null || linha < 0 || linha >= ROWS) {
                 return;
             }
-            Entity e = zombie.entity;
-            double y = e.getY() + (zombie.definicao.getAltura() - arma.tamanho()) / 2;
-            lancarProjetil(zombie.definicao.criarVistaProjetil(arma.tamanho()), linha,
-                    arma.velocidade(), arma.dano(), arma.lift(), arma.tamanho(), -1, e.getX(), y);
+            disparar(zombie, arma, linha);
         }
 
         @Override
@@ -1024,16 +1124,23 @@ public class GardenDefenseApp extends GameApplication {
     private void atingirZombie(Projetil projetil) {
         Entity b = projetil.entity;
 
-        for (ActiveZombie zombie : new ArrayList<>(zombies)) {
+        var alvos = new ArrayList<>(zombies);
+        alvos.sort(Comparator.comparingDouble(ActiveZombie::centroX));
+        for (ActiveZombie zombie : alvos) {
             if (zombie.row != projetil.linha) {
                 continue;
             }
 
             Entity z = zombie.entity;
             boolean sameRow = Math.abs(b.getY() - (z.getY() + zombie.definicao.getAltura() / 2)) < 30;
-            boolean touching = Math.abs(b.getX() - (z.getX() + zombie.definicao.getLargura() / 2)) < 32;
+            boolean touching = Math.abs(b.getX() - zombie.centroX()) < 32;
 
-            if (sameRow && touching) {
+            if (sameRow && touching && !projetil.foiDesviadoPor(z)) {
+                if (zombie.tempoEsquivaAliada > 0
+                        || zombie.definicao.desviarProjetil(new ContextoDoZombie(zombie), projetil)) {
+                    projetil.registarDesvio(z);
+                    continue;
+                }
                 removerProjetil(projetil);
                 zombie.hp -= projetil.dano;
 

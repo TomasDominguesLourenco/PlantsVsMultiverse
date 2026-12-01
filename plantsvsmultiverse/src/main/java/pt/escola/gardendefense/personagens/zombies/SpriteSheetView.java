@@ -4,26 +4,39 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 
+import java.util.Objects;
+
 /** Reproduz uma grelha de fotogramas por ordem de leitura, usando o tempo do jogo. */
 public final class SpriteSheetView extends ImageView {
     static final int FRAME_PADDING = 2;
     private final Image[] frames;
+    private final Image[] attackFrames;
     private final int fps;
-    private final double cycleSeconds;
     private double elapsed;
-    private int currentFrame;
+    private boolean walking = true;
+    private Image[] temporaryFrames;
+    private int temporaryFps;
+    private double temporaryDuration;
+    private double temporaryElapsed;
 
     SpriteSheetView(Image[] frames, int fps, double width, double height) {
+        this(frames, null, fps, width, height);
+    }
+
+    SpriteSheetView(Image[] frames, Image[] attackFrames, int fps, double width, double height) {
         super(frames[0]);
         this.frames = frames;
+        this.attackFrames = attackFrames;
         this.fps = fps;
-        cycleSeconds = (double) frames.length / fps;
         setFitWidth(width);
         setFitHeight(height);
         setPreserveRatio(true);
     }
 
-    static Image[] split(Image sheet, int frameWidth, int frameHeight, int columns, int frameCount) {
+    static Image[] load(String file, int frameWidth, int frameHeight, int columns, int frameCount) {
+        String path = "/assets/textures/" + file;
+        var url = Objects.requireNonNull(SpriteSheetView.class.getResource(path), path);
+        var sheet = new Image(url.toExternalForm());
         Image[] frames = new Image[frameCount];
         var source = sheet.getPixelReader();
         for (int i = 0; i < frameCount; i++) {
@@ -45,12 +58,44 @@ public final class SpriteSheetView extends ImageView {
         return frames;
     }
 
+    void playOnce(Image[] frames) {
+        playFor(frames, fps, (double) frames.length / fps);
+    }
+
+    void playFor(Image[] frames, int rate, double duration) {
+        temporaryFrames = frames;
+        temporaryFps = rate;
+        temporaryDuration = duration;
+        temporaryElapsed = 0;
+        setImage(frames[0]);
+    }
+
     public void advance(double seconds) {
-        elapsed = (elapsed + seconds) % cycleSeconds;
-        int frame = Math.min((int) (elapsed * fps), frames.length - 1);
-        if (frame != currentFrame) {
-            currentFrame = frame;
-            setImage(frames[frame]);
+        advance(seconds, true);
+    }
+
+    public void advance(double seconds, boolean moving) {
+        if (temporaryFrames != null) {
+            temporaryElapsed += seconds;
+            if (temporaryElapsed < temporaryDuration) {
+                int frame = (int) (temporaryElapsed * temporaryFps) % temporaryFrames.length;
+                setImage(temporaryFrames[frame]);
+                return;
+            }
+            seconds = temporaryElapsed - temporaryDuration;
+            temporaryFrames = null;
         }
+        if (walking != moving) {
+            elapsed = 0;
+            walking = moving;
+        }
+        Image[] cycle = moving ? frames : attackFrames;
+        if (cycle == null) {
+            setImage(frames[0]);
+            return;
+        }
+        elapsed = (elapsed + seconds) % ((double) cycle.length / fps);
+        int frame = Math.min((int) (elapsed * fps), cycle.length - 1);
+        setImage(cycle[frame]);
     }
 }

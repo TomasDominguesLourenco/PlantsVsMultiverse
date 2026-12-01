@@ -2,6 +2,10 @@ package pt.escola.gardendefense.combate;
 
 import com.almasb.fxgl.entity.Entity;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.DoubleConsumer;
+
 /**
  * Projétil em movimento. As plantas disparam para a direita (direcao = 1)
  * e os zombies para a esquerda (direcao = -1).
@@ -16,9 +20,16 @@ public final class Projetil {
     public final double tamanho;
     /** +1 para a direita, -1 para a esquerda. */
     public final int direcao;
+    private final DoubleConsumer animacao;
+    private Set<Entity> alvosQueDesviaram;
 
     public Projetil(Entity entity, int linha, int dano, double velocidade,
                     double lift, double tamanho, int direcao) {
+        this(entity, linha, dano, velocidade, lift, tamanho, direcao, null);
+    }
+
+    public Projetil(Entity entity, int linha, int dano, double velocidade,
+                    double lift, double tamanho, int direcao, DoubleConsumer animacao) {
         this.entity = entity;
         this.linha = linha;
         this.dano = dano;
@@ -26,11 +37,27 @@ public final class Projetil {
         this.lift = lift;
         this.tamanho = tamanho;
         this.direcao = direcao < 0 ? -1 : 1;
+        this.animacao = animacao;
+    }
+
+    public void animar(double segundos) {
+        if (animacao != null) animacao.accept(segundos);
     }
 
     /** Verdadeiro quando o projétil viaja para a direita (disparado por uma planta). */
     public boolean paraDireita() {
         return direcao > 0;
+    }
+
+    public boolean foiDesviadoPor(Entity alvo) {
+        return alvosQueDesviaram != null && alvosQueDesviaram.contains(alvo);
+    }
+
+    public void registarDesvio(Entity alvo) {
+        if (alvosQueDesviaram == null) {
+            alvosQueDesviaram = new HashSet<>();
+        }
+        alvosQueDesviaram.add(alvo);
     }
 
     /**

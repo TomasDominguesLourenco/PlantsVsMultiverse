@@ -1,30 +1,34 @@
 package pt.escola.gardendefense.personagens.zombies;
 
-import pt.escola.gardendefense.combate.Projetil;
+import java.util.Comparator;
 
-/**
- * Zombie básico: vida, velocidade e DPS usados pelo jogo desde a v1.
- * Grita sempre que um projétil vem na sua direção e o grito bloqueia
- * (destrói) os projéteis inimigos à volta dele.
- */
+/** Bloqueia um projétil com o megafone e precisa de recarregar entre gritos. */
 public class ZombieAndreventura extends Zombie {
-
-    /** Distância (px lógicos) a que a bala dispara o grito. */
-    private static final double DISTANCIA_GRITO = 90;
-    /** Raio do grito em px lógicos — projéteis dentro disto são bloqueados. */
-    private static final double RAIO_GRITO = 130;
+    private static final double DISTANCIA_GRITO = 70;
+    private static final double RAIO_GRITO = 90;
     private static final double DURACAO_GRITO = 0.35;
+    private static final double RECARGA_GRITO = 4;
+    private double recarga;
+
+    @Override
+    public SpriteSheetView criarVista() {
+        return criarVistaCaminhada("andre_ventura_walk.png", "andre_ventura_melee.png", 8);
+    }
+
 
     @Override
     public void atualizar(ContextoZombie contexto, double tpf) {
-        double zEsquerda = contexto.entidade().getX();
-        for (Projetil projetil : contexto.projeteisInimigos()) {
-            double gap = zEsquerda - (projetil.entity.getX() + projetil.tamanho);
-            if (gap <= DISTANCIA_GRITO) {
-                contexto.ondaDeChoque(RAIO_GRITO, DURACAO_GRITO);
-                contexto.bloquearProjeteis(RAIO_GRITO);
-                return;
-            }
+        recarga = Math.max(0, recarga - tpf);
+        if (recarga > 0) return;
+
+        double frente = contexto.entidade().getX();
+        var tiro = contexto.projeteisInimigos().stream()
+                .filter(p -> frente - p.entity.getX() - p.tamanho <= DISTANCIA_GRITO)
+                .max(Comparator.comparingDouble(p -> p.entity.getX() + p.tamanho))
+                .orElse(null);
+        if (tiro != null && contexto.bloquearProjetil(tiro)) {
+            recarga = RECARGA_GRITO;
+            contexto.ondaDeChoque(RAIO_GRITO, DURACAO_GRITO);
         }
     }
 

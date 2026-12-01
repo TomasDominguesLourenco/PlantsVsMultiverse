@@ -1,8 +1,13 @@
 package pt.escola.gardendefense.personagens.zombies;
 
 import javafx.scene.Node;
+import javafx.scene.image.Image;
+import pt.escola.gardendefense.combate.Projetil;
 import pt.escola.gardendefense.combate.ProjetilConfig;
 import pt.escola.gardendefense.personagens.Personagem;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static com.almasb.fxgl.dsl.FXGL.texture;
 
@@ -23,6 +28,8 @@ import static com.almasb.fxgl.dsl.FXGL.texture;
  * outros zombies do mesmo tipo.</p>
  */
 public abstract class Zombie implements Personagem {
+    private static final Map<String, Image[]> CAMINHADAS = new HashMap<>();
+    private static final Map<String, Image[]> ATAQUES = new HashMap<>();
 
     /** Ordem de descoberta dos moldes no catálogo. */
     public int getOrdemNoCatalogo() {
@@ -31,6 +38,21 @@ public abstract class Zombie implements Personagem {
 
     public Node criarVista() {
         return texture(getTextura(), getLargura(), getAltura());
+    }
+
+    /** Usa uma grelha de 3 × 2 com seis fotogramas de 176 × 200 píxeis. */
+    protected final SpriteSheetView criarVistaCaminhada(String ficheiro, String ataque, int fps) {
+        var frames = CAMINHADAS.computeIfAbsent(ficheiro,
+                nome -> SpriteSheetView.load("zombies_sprites/" + nome, 176, 200, 3, 6));
+        return criarVistaAnimada(frames, ataque, fps);
+    }
+
+    protected final SpriteSheetView criarVistaAnimada(Image[] caminhada, String ataque, int fps) {
+        var framesAtaque = ataque == null ? null : ATAQUES.computeIfAbsent(ataque,
+                nome -> SpriteSheetView.load("zombies_sprites/" + nome, 176, 200, 2, 4));
+        var vista = new SpriteSheetView(caminhada, framesAtaque, fps, getLargura(), getAltura());
+        vista.setPreserveRatio(false);
+        return vista;
     }
 
     /**
@@ -64,6 +86,10 @@ public abstract class Zombie implements Personagem {
         return texture(arma.textura(), tamanho, tamanho);
     }
 
+    /** Chamado quando o zombie acaba de lançar um projétil. */
+    public void aoDisparar() {
+    }
+
     /**
      * Habilidade especial, chamada a cada frame enquanto a partida decorre.
      * Por omissão não faz nada. O contexto dá acesso ao próprio zombie e ao
@@ -71,6 +97,11 @@ public abstract class Zombie implements Personagem {
      */
     public void atualizar(ContextoZombie contexto, double tpf) {
         // Sem habilidade por omissão.
+    }
+
+    /** Devolve true para se esquivar do tiro e deixá-lo seguir sem causar dano. */
+    public boolean desviarProjetil(ContextoZombie contexto, Projetil projetil) {
+        return false;
     }
 
     /**

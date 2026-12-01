@@ -4,6 +4,11 @@ package pt.escola.gardendefense.personagens.zombies;
  * Zombie básico: vida, velocidade e DPS usados pelo jogo desde a v1.
  */
 public class ZombieMegicula extends Zombie {
+    @Override
+    public SpriteSheetView criarVista() {
+        return criarVistaCaminhada("megicula_walk.png", "megicula_melee.png", 7);
+    }
+
 
 
     /** 90 dos 100 pesos totais: o zombie mais comum do jardim. */
