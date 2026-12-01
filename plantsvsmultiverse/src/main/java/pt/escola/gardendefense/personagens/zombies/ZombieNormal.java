@@ -4,6 +4,18 @@ package pt.escola.gardendefense.personagens.zombies;
  * Zombie básico: vida, velocidade e DPS usados pelo jogo desde a v1.
  */
 public class ZombieNormal extends Zombie {
+    @Override
+    public SpriteSheetView criarVista() {
+        return criarVistaCaminhada("zombie_normal_walk.png", "zombie_normal_melee.png", 8);
+    }
+
+
+
+    /** 90 dos 100 pesos totais: o zombie mais comum do jardim. */
+    @Override
+    public int getPesoSpawn() {
+        return 60;
+    }
 
     @Override
     public String getNome() {
