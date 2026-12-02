@@ -3,6 +3,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "GardenDefenseApp",
+            "request": "launch",
+            "mainClass": "pt.escola.gardendefense.GardenDefenseApp",
+            "projectName": "garden-defense"
+        },
+        {
+            "type": "java",
             "name": "Run GardenDefense",
             "request": "launch",
             "mainClass": "pt.escola.gardendefense.GardenDefenseApp",

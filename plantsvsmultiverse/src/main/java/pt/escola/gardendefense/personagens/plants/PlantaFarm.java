@@ -24,7 +24,7 @@ public class PlantaFarm extends Planta {
     private static final int CUSTO_SOL = 100;
     private static final int VIDA = 100;
     private static final int SOL_POR_RECOLHA = 25;
-    private static final double SEGUNDOS_ENTRE_SOIS = 20;
+    private static final double SEGUNDOS_ENTRE_SOIS = 10;
     private GifPlantView.Frames idle;
     private GifPlantView.Frames producao;
 

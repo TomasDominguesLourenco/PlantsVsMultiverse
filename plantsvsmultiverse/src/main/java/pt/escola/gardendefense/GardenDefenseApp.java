@@ -5,14 +5,20 @@ import com.almasb.fxgl.app.GameSettings;
 import com.almasb.fxgl.entity.Entity;
 import com.almasb.fxgl.input.UserAction;
 
+import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaException;
+import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
 import javafx.scene.Node;
 import javafx.scene.shape.Circle;
@@ -23,6 +29,7 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextBoundsType;
 import javafx.scene.transform.Scale;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 import pt.escola.gardendefense.combate.AlvoPlanta;
@@ -39,13 +46,17 @@ import pt.escola.gardendefense.personagens.zombies.ZombieMJackson;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import static com.almasb.fxgl.dsl.FXGL.*;
 
 public class GardenDefenseApp extends GameApplication {
 
+    private static final Logger LOG = Logger.getLogger(GardenDefenseApp.class.getName());
     private enum State { MENU, ENTERING_GARDEN, PLAYING, PAUSED, GAME_OVER }
 
     private static final int WIDTH = 1000;
@@ -61,6 +72,9 @@ public class GardenDefenseApp extends GameApplication {
     private static final int SUN_AMOUNT = 25;
     private static final int PROJECTILE_SIZE = 16;
     private static final int LIMITE_PRIMEIRA_APARICAO_MICHAEL_JACKSON = 4;
+    private static final double ZOMBIES_POR_SEGUNDO_INICIO = 1.0 / 6;
+    private static final double ZOMBIES_POR_SEGUNDO_MAX = 0.8;
+    private static final double SEGUNDOS_ATE_RITMO_MAX = 180;
     private static final double ZOMBIE_SPRITE_SCALE_X = 1.45;
     private static final double ZOMBIE_SPRITE_SCALE_Y = 0.94;
 
@@ -86,8 +100,11 @@ public class GardenDefenseApp extends GameApplication {
     private final List<Sun> suns = new ArrayList<>();
     private final List<ExplosaoAtiva> explosoes = new ArrayList<>();
     private final List<Node> popupsAbertos = new ArrayList<>();
+    private Group grupoDeMemesAberto;
+    private MediaPlayer somDosMemes;
+    private final Timeline movimentoDosMemes = new Timeline();
 
-    private double spawnTimer = 0;
+    private double spawnProgress = 0;
     private int spawnsAteMichaelJackson = LIMITE_PRIMEIRA_APARICAO_MICHAEL_JACKSON;
     private double sunTimer = 0;
 
@@ -265,6 +282,7 @@ public class GardenDefenseApp extends GameApplication {
         gardenTransition = new GardenTransition(getGameScene().getContentRoot());
         getPrimaryStage().setFullScreenExitKeyCombination(javafx.scene.input.KeyCombination.NO_MATCH);
         getPrimaryStage().setFullScreenExitHint("");
+        getPrimaryStage().addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> pararEfeitosDosMemes());
         getPrimaryStage().focusedProperty().addListener((_, _, focused) -> {
             if (!focused && state == State.PLAYING) pauseGame();
         });
@@ -499,7 +517,7 @@ public class GardenDefenseApp extends GameApplication {
         score = 0;
         lives = 3;
         elapsed = 0;
-        spawnTimer = 0;
+        spawnProgress = 0;
         sunTimer = 0;
 
         for (int row = 0; row < ROWS; row++) {
@@ -536,12 +554,69 @@ public class GardenDefenseApp extends GameApplication {
         explosoes.clear();
         for (Node popup : popupsAbertos) getGameScene().removeUINode(popup);
         popupsAbertos.clear();
+        grupoDeMemesAberto = null;
+        pararEfeitosDosMemes();
 
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
                 hasPlant[row][col] = false;
                 plantGrid[row][col] = null;
             }
+        }
+    }
+
+    private void tocarProximoSomDosMemes(Iterator<String> sons) {
+        pararSomDosMemes();
+        while (sons.hasNext()) {
+            String ficheiro = sons.next();
+            var recurso = GardenDefenseApp.class.getResource("/assets/sounds/" + ficheiro);
+            if (recurso == null) {
+                LOG.warning("Som dos memes em falta: " + ficheiro);
+                continue;
+            }
+            try {
+                Media media = new Media(recurso.toExternalForm());
+                MediaPlayer leitor = new MediaPlayer(media);
+                somDosMemes = leitor;
+                leitor.volumeProperty().bind(getSettings().globalSoundVolumeProperty());
+                Runnable avancar = () -> {
+                    if (somDosMemes != leitor) return;
+                    tocarProximoSomDosMemes(sons);
+                };
+                leitor.setCycleCount(MediaPlayer.INDEFINITE);
+                leitor.setOnError(avancar);
+                media.setOnError(avancar);
+                if (leitor.getError() != null) throw leitor.getError();
+                if (media.getError() != null) throw media.getError();
+                leitor.play();
+                return;
+            } catch (MediaException | IllegalArgumentException erro) {
+                LOG.log(Level.WARNING, "Não foi possível tocar " + ficheiro, erro);
+                pararSomDosMemes();
+            }
+        }
+    }
+
+    private void pararSomDosMemes() {
+        if (somDosMemes == null) return;
+        MediaPlayer leitor = somDosMemes;
+        somDosMemes = null;
+        leitor.volumeProperty().unbind();
+        leitor.dispose();
+    }
+
+    private void pararEfeitosDosMemes() {
+        movimentoDosMemes.stop();
+        movimentoDosMemes.getKeyFrames().clear();
+        pararSomDosMemes();
+    }
+
+    private void fecharPopup(Group caixa) {
+        getGameScene().removeUINode(caixa);
+        popupsAbertos.remove(caixa);
+        if (grupoDeMemesAberto == caixa) {
+            grupoDeMemesAberto = null;
+            pararEfeitosDosMemes();
         }
     }
 
@@ -582,9 +657,9 @@ public class GardenDefenseApp extends GameApplication {
 
         updateHover();
 
-        spawnTimer += tpf;
-        if (spawnTimer >= spawnInterval()) {
-            spawnTimer = 0;
+        spawnProgress += tpf * zombieSpawnRate();
+        if (spawnProgress >= 1) {
+            spawnProgress %= 1;
             spawnZombie();
         }
 
@@ -603,8 +678,10 @@ public class GardenDefenseApp extends GameApplication {
         checkProjeteis();
     }
 
-    private double spawnInterval() {
-        return Math.max(1.5, 4.5 - elapsed * 0.04);
+    private double zombieSpawnRate() {
+        double progress = Math.min(1, elapsed / SEGUNDOS_ATE_RITMO_MAX);
+        return ZOMBIES_POR_SEGUNDO_INICIO
+                + (ZOMBIES_POR_SEGUNDO_MAX - ZOMBIES_POR_SEGUNDO_INICIO) * progress * progress;
     }
 
     private double zombieSpeed(Zombie def) {
@@ -876,23 +953,33 @@ public class GardenDefenseApp extends GameApplication {
             return;
         }
         Zombie def = CatalogoZombies.novaInstancia(molde);
-        int row = random.nextInt(ROWS);
         double x = WIDTH - def.getLargura();
-        double y = GRID_Y + row * CELL_H + CELL_H / 2 - def.getAltura() / 2;
 
         Node view = def.criarVista();
         // Ajusta a silhueta à volta dos pés e preserva as dimensões da colisão.
         view.getTransforms().add(new Scale(ZOMBIE_SPRITE_SCALE_X, ZOMBIE_SPRITE_SCALE_Y,
                 def.getLargura() / 2, def.getAltura()));
         Entity zombieEntity = entityBuilder()
-                .at(x, y)
+                .at(x, 0)
                 .viewWithBBox(view)
-                .buildAndAttach();
+                .build();
 
-        zombies.add(new ActiveZombie(def, zombieEntity, row, zombieHp(def), zombieSpeed(def), view));
-        BoardProjection.place(zombieEntity, def.getLargura(), def.getAltura(), row, 0);
-        if (spawnsAteMichaelJackson > 0) {
-            spawnsAteMichaelJackson = def instanceof ZombieMJackson ? 0 : spawnsAteMichaelJackson - 1;
+        int primeiraFila = random.nextInt(ROWS);
+        for (int i = 0; i < ROWS; i++) {
+            int row = (primeiraFila + i) % ROWS;
+            zombieEntity.setY(GRID_Y + row * CELL_H + CELL_H / 2 - def.getAltura() / 2);
+            BoardProjection.place(zombieEntity, def.getLargura(), def.getAltura(), row, 0);
+            Bounds entrada = zombieEntity.getViewComponent().getParent().getBoundsInParent();
+            boolean ocupada = zombies.stream().anyMatch(zombie -> entrada.intersects(
+                    zombie.entity.getViewComponent().getParent().getBoundsInParent()));
+            if (ocupada) continue;
+
+            getGameWorld().addEntity(zombieEntity);
+            zombies.add(new ActiveZombie(def, zombieEntity, row, zombieHp(def), zombieSpeed(def), view));
+            if (spawnsAteMichaelJackson > 0) {
+                spawnsAteMichaelJackson = def instanceof ZombieMJackson ? 0 : spawnsAteMichaelJackson - 1;
+            }
+            return;
         }
     }
 
@@ -1223,7 +1310,14 @@ public class GardenDefenseApp extends GameApplication {
             double y = margem + random.nextDouble() * Math.max(1, HEIGHT - altura - 2 * margem);
 
             Rectangle fundo = new Rectangle(WIDTH, HEIGHT, Color.rgb(0, 0, 0, 0.55));
-            Node img = texture(textura, largura, altura);
+            Group caixa = new Group(fundo);
+            Group janela = criarJanelaPopup(texture(textura, largura, altura), x, y, largura, altura);
+            adicionarBotaoFechar(janela, x + largura + 2, y - 2, () -> fecharPopup(caixa));
+            caixa.getChildren().add(janela);
+            abrirPopup(caixa);
+        }
+
+        private Group criarJanelaPopup(Node img, double x, double y, double largura, double altura) {
             img.setTranslateX(x);
             img.setTranslateY(y);
 
@@ -1235,27 +1329,84 @@ public class GardenDefenseApp extends GameApplication {
             moldura.setStroke(Color.web("#f2e59b"));
             moldura.setStrokeWidth(3);
 
-            Circle fundoX = new Circle(18, Color.web("#b86d4e"));
+            return new Group(moldura, img);
+        }
+
+        @Override
+        public void popupsDeMemes(List<String> texturas, List<String> sons) {
+            if (grupoDeMemesAberto != null) fecharPopup(grupoDeMemesAberto);
+            Rectangle fundo = new Rectangle(WIDTH, HEIGHT, Color.rgb(0, 0, 0, 0.18));
+            Group janelas = new Group();
+            Group caixa = new Group(fundo, janelas);
+            Iterator<String> filaDeSons = sons.iterator();
+            List<KeyValue> destinos = new ArrayList<>();
+            for (int i = 0; i < texturas.size(); i++) {
+                boolean emCima = i < 3;
+                double centroX = WIDTH * (emCima ? (i + 0.5) / 3 : (i - 2.5) / 2);
+                double centroY = HEIGHT * (emCima ? 0.27 : 0.73);
+                centroX += random.nextDouble() * 50 - 25;
+                centroY += random.nextDouble() * 44 - 22;
+
+                ImageView imagem = new ImageView(texture(texturas.get(i)).getImage());
+                imagem.setPreserveRatio(true);
+                imagem.setFitWidth(240);
+                imagem.setFitHeight(195);
+                double largura = imagem.getLayoutBounds().getWidth();
+                double altura = imagem.getLayoutBounds().getHeight();
+                double x = centroX - largura / 2;
+                double y = centroY - altura / 2;
+
+                Group janela = criarJanelaPopup(imagem, x, y, largura, altura);
+                adicionarBotaoFechar(janela, x + largura + 2, y - 2, () -> {
+                    janelas.getChildren().remove(janela);
+                    if (janelas.getChildren().isEmpty()) fecharPopup(caixa);
+                    else tocarProximoSomDosMemes(filaDeSons);
+                });
+                janelas.getChildren().add(janela);
+
+                Bounds limites = janela.getLayoutBounds();
+                double larguraZona = WIDTH / (emCima ? 3.0 : 2.0);
+                double esquerdaZona = (emCima ? i : i - 3) * larguraZona;
+                double topoZona = emCima ? 0 : HEIGHT / 2.0;
+                double dx = i % 2 == 0 ? 56 : -56;
+                double dy = emCima ? 38 : -38;
+                destinos.add(new KeyValue(janela.translateXProperty(),
+                        Math.clamp(dx, esquerdaZona - limites.getMinX(),
+                                esquerdaZona + larguraZona - limites.getMaxX()), Interpolator.EASE_BOTH));
+                destinos.add(new KeyValue(janela.translateYProperty(),
+                        Math.clamp(dy, topoZona - limites.getMinY(),
+                                topoZona + HEIGHT / 2.0 - limites.getMaxY()), Interpolator.EASE_BOTH));
+            }
+            abrirPopup(caixa);
+            grupoDeMemesAberto = caixa;
+            movimentoDosMemes.getKeyFrames().setAll(
+                    new KeyFrame(Duration.seconds(1.6), destinos.toArray(KeyValue[]::new)));
+            movimentoDosMemes.setAutoReverse(true);
+            movimentoDosMemes.setCycleCount(Timeline.INDEFINITE);
+            movimentoDosMemes.playFromStart();
+            tocarProximoSomDosMemes(filaDeSons);
+        }
+
+        private void adicionarBotaoFechar(Group janela, double cx, double cy, Runnable fechar) {
+            Circle fundoX = new Circle(cx, cy, 18, Color.web("#b86d4e"));
             Text letraX = new Text("✕");
             letraX.setFont(Font.font("Arial Black", FontWeight.BOLD, 20));
             letraX.setFill(Color.WHITE);
-            double cx = x + largura + 2;
-            double cy = y - 2;
-            fundoX.setCenterX(cx);
-            fundoX.setCenterY(cy);
             letraX.setX(cx - letraX.getLayoutBounds().getWidth() / 2);
             letraX.setY(cy + letraX.getLayoutBounds().getHeight() / 2 - 3);
 
             Group botaoFechar = new Group(fundoX, letraX);
             botaoFechar.setCursor(Cursor.HAND);
 
-            Group caixa = new Group(fundo, moldura, img, botaoFechar);
+            janela.getChildren().add(botaoFechar);
             botaoFechar.setOnMouseClicked(ev -> {
-                getGameScene().removeUINode(caixa);
-                popupsAbertos.remove(caixa);
+                fechar.run();
                 play("ui-tap.wav");
                 ev.consume();
             });
+        }
+
+        private void abrirPopup(Group caixa) {
             popupsAbertos.add(caixa);
             getGameScene().addUINode(caixa);
         }

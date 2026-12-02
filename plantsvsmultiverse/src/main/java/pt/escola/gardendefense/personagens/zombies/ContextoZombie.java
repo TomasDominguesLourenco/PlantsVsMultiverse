@@ -90,6 +90,9 @@ public interface ContextoZombie {
      */
     void popup(String textura, double largura, double altura);
 
+    /** Mostra cinco popups móveis e avança para o próximo som quando se fecha um deles. */
+    void popupsDeMemes(List<String> texturas, List<String> sons);
+
     /** Toca um som de {@code assets/sounds/}. */
     void tocarSom(String ficheiro);
 
